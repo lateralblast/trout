@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Wrapper for trout. Builds the Rust program if it has not been built or its
+# sources are newer than the build, then runs it with the arguments given here.
+#
+# --testip <IP or hostname> pings that address. If it does not reply, the plug
+# given by --ip (or --plug) is power cycled. Without --testip the arguments are
+# passed straight through and nothing is pinged.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+bin="$root/target/release/trout"
+
+original_args=("$@")
+testip=""
+have_testip=no
+action_given=no
+args=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --testip)
+            if [[ $# -lt 2 || -z "$2" || "$2" == -* ]]; then
+                echo "trout: --testip needs an IP address or hostname" >&2
+                exit 2
+            fi
+            testip="$2"
+            have_testip=yes
+            shift 2
+            ;;
+        --testip=*)
+            testip="${1#--testip=}"
+            if [[ -z "$testip" ]]; then
+                echo "trout: --testip needs an IP address or hostname" >&2
+                exit 2
+            fi
+            have_testip=yes
+            shift
+            ;;
+        --get | --get=* | --power | --power=* | --set | --set=*)
+            action_given=yes
+            args+=("$1")
+            shift
+            ;;
+        *)
+            args+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ $have_testip == no ]]; then
+    # cargo checks whether the build is up to date and only recompiles when needed.
+    cargo build --release --quiet --manifest-path "$root/Cargo.toml"
+    exec "$bin" "${original_args[@]}"
+fi
+
+if [[ $action_given == yes ]]; then
+    echo "trout: --testip cannot be combined with --get, --power or --set; it always power cycles the plug" >&2
+    exit 2
+fi
+
+cargo build --release --quiet --manifest-path "$root/Cargo.toml"
+
+if ping -c 3 -W 2 "$testip" >/dev/null 2>&1; then
+    echo "trout: $testip replied to ping; the plug was not changed"
+    exit 0
+fi
+
+echo "trout: $testip did not reply to ping; power cycling the plug"
+exec "$bin" "${args[@]}" --power cycle

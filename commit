@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Stages every change with `git add -A` and commits it. The commit message is
+# the changelog entry for the current version in Cargo.toml.
+#
+# Usage: ./commit [--push]
+#   --push   also push the commit to the upstream branch
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$root"
+
+push=no
+case "${1:-}" in
+    "") ;;
+    --push) push=yes ;;
+    -h | --help)
+        echo "Usage: ./commit [--push]"
+        echo "Stages all changes and commits them using the CHANGELOG.md entry for the version in Cargo.toml."
+        echo "  --push   also push the commit to the upstream branch"
+        exit 0
+        ;;
+    *)
+        echo "commit: unknown argument '$1' (usage: ./commit [--push])" >&2
+        exit 2
+        ;;
+esac
+if [[ $# -gt 1 ]]; then
+    echo "commit: too many arguments (usage: ./commit [--push])" >&2
+    exit 2
+fi
+
+# The version is the `version = "..."` line in the [package] table.
+version="$(awk -F'"' '/^\[/ { in_package = ($0 == "[package]") } in_package && /^version[[:space:]]*=/ { print $2; exit }' Cargo.toml)"
+if [[ -z "$version" ]]; then
+    echo "commit: no version found in Cargo.toml" >&2
+    exit 1
+fi
+
+# The body is every line under `## [<version>] - <date>` up to the next `## ` heading,
+# without the leading blank lines. Command substitution drops trailing blank lines.
+body="$(awk -v heading="## [$version] - " '
+    index($0, heading) == 1 { inside = 1; next }
+    inside && /^## / { exit }
+    inside { print }
+' CHANGELOG.md | awk 'NF { started = 1 } started')"
+if [[ -z "$body" ]]; then
+    echo "commit: no CHANGELOG.md entry for version $version" >&2
+    exit 1
+fi
+
+git add -A
+if git diff --cached --quiet; then
+    echo "commit: nothing to commit" >&2
+    exit 1
+fi
+
+# The synopsis is the first sentence of the entry's first bullet.
+synopsis="$(printf '%s\n' "$body" | awk '
+    /^- / { sub(/^- /, ""); sub(/\. .*$/, ""); sub(/\.$/, ""); print; exit }
+')"
+subject="$version"
+if [[ -n "$synopsis" ]]; then
+    subject="$subject: $synopsis"
+fi
+
+message="$subject
+
+$body"
+printf '%s\n' "$message" | git commit --quiet -F -
+echo "commit: committed trout $version"
+
+if [[ $push == yes ]]; then
+    if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+        git push
+    else
+        git push -u origin "$(git rev-parse --abbrev-ref HEAD)"
+    fi
+    echo "commit: pushed"
+fi
