@@ -4,7 +4,7 @@
 
 Version: 0.1.6
 
-trout (Turn Router Off Using Tapo) power-cycles a Tapo smart plug attached to a router, written in Rust. It can read the plug's information and switch its power.
+trout (Turn Router On/Off Using Tapo) power-cycles a Tapo smart plug attached to a router, written in Rust. It can read the plug's information and switch its power.
 
 ## Contents
 
