@@ -1,3 +1,5 @@
+![trout](trout.gif)
+
 # trout
 
 Version: 0.1.6
