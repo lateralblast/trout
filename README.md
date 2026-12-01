@@ -45,6 +45,16 @@ dry run: plug is currently on
 dry run: would turn the plug off, wait 30 seconds, then turn it on
 ```
 
+With a shorter off time, the planned wait changes to match:
+
+```text
+$ ./trout --ip 192.168.11.172 --power cycle --offtime 10 --dryrun
+dry run: no changes will be made
+dry run: logging in to 192.168.11.172
+dry run: plug is currently on
+dry run: would turn the plug off, wait 10 seconds, then turn it on
+```
+
 - With `--power`, the plug is not switched.
 - With `--username` and `--password` on a first run, the config file is not created. The output says it would be.
 - With `--get`, the read is harmless, so the output is the same as without `--dryrun`.
