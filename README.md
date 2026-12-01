@@ -12,6 +12,7 @@ trout (Turn Router Off Using Tapo) power-cycles a Tapo smart plug attached to a 
 - [Usage](#usage)
 - [Output](#output)
 - [Credentials](#credentials)
+- [Running hourly with cron](#running-hourly-with-cron)
 - [Development](#development)
 
 ## Quick start
@@ -61,6 +62,20 @@ dry run: would turn the plug off, wait 10 seconds, then turn it on
 - With `--username` and `--password` on a first run, the config file is not created. The output says it would be.
 - With `--get`, the read is harmless, so the output is the same as without `--dryrun`.
 - Through the `trout` script, `--testip` still pings the address. If the ping fails, the cycle is only described.
+
+### Running hourly with cron
+
+To check the router every hour and power cycle the plug if the router does not answer, add this line with `crontab -e`:
+
+```cron
+# m h dom mon dow  command
+0 * * * *  PATH=/usr/local/bin:/usr/bin:/bin /home/spindler/code/trout/trout --testip 192.168.11.1 --ip 192.168.11.172 >> "$HOME/.trout/trout.log" 2>&1
+```
+
+- Cron runs with a minimal `PATH`, so the line sets one that includes `cargo` and `ping`. Check the paths with `which cargo ping`.
+- Use the absolute path to the `trout` script. The credentials come from `~/.trout/192.168.11.172/config`, which cron finds through `HOME`.
+- The log goes to `~/.trout/trout.log`. Create the `~/.trout` folder first if it does not exist.
+- A cycle happens only when all five pings fail, which takes about two minutes with the defaults. Check that the router address is right before you install the line, because a wrong address will power cycle the plug every hour.
 
 ### Connectivity check
 
