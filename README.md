@@ -2,7 +2,7 @@
 
 # trout
 
-Version: 0.1.6
+Version: 0.1.7
 
 trout (Turn Router On/Off Using Tapo) power-cycles a Tapo smart plug attached to a router, written in Rust. It can read the plug's information and switch its power.
 
@@ -202,6 +202,8 @@ The `commit` script in the project root stages everything with `git add -A` and 
 ./commit          # stage and commit
 ./commit --push   # stage, commit, then push (sets the upstream if the branch has none)
 ```
+
+Before committing, it prints the files being committed, one per line, with the git status letter: `A` for added, `M` for modified, `D` for deleted, `R` for renamed.
 
 It stops without committing if the changelog has no entry for the current version, or if there is nothing to commit.
 

@@ -63,6 +63,9 @@ if [[ -n "$synopsis" ]]; then
     subject="$subject: $synopsis"
 fi
 
+echo "commit: files to be committed:"
+git diff --cached --name-status | sed 's/^/  /'
+
 message="$subject
 
 $body"
