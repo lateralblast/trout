@@ -2,18 +2,45 @@
 # Wrapper for trout. Builds the Rust program if it has not been built or its
 # sources are newer than the build, then runs it with the arguments given here.
 #
-# --testip <IP or hostname> pings that address. If it does not reply, the plug
-# given by --ip (or --plug) is power cycled. Without --testip the arguments are
-# passed straight through and nothing is pinged.
+# --testip <IP or hostname> pings that address --count times (default 5), waiting
+# --interval between pings (default 30s). It stops at the first reply and leaves
+# the plug alone. If every ping fails, the plug given by --ip (or --plug) is
+# power cycled. Without --testip the arguments are passed straight through and
+# nothing is pinged.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 bin="$root/target/release/trout"
 
+default_interval=30
+default_count=5
+
+# seconds_value NAME VALUE: prints VALUE as whole seconds, accepting "30" or "30s".
+seconds_value() {
+    local name="$1" value="$2"
+    if [[ ! "$value" =~ ^[0-9]+s?$ ]]; then
+        echo "trout: $name must be a whole number of seconds, such as 30 or 30s" >&2
+        exit 2
+    fi
+    echo "${value%s}"
+}
+
+# count_value VALUE: prints VALUE if it is a whole number of at least 1.
+count_value() {
+    local value="$1"
+    if [[ ! "$value" =~ ^[1-9][0-9]*$ ]]; then
+        echo "trout: --count must be a whole number of at least 1" >&2
+        exit 2
+    fi
+    echo "$value"
+}
+
 original_args=("$@")
 testip=""
 have_testip=no
 action_given=no
+ping_interval=""
+ping_count=""
 args=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -35,6 +62,30 @@ while [[ $# -gt 0 ]]; do
             have_testip=yes
             shift
             ;;
+        --interval)
+            if [[ $# -lt 2 ]]; then
+                echo "trout: --interval needs a number of seconds" >&2
+                exit 2
+            fi
+            ping_interval="$(seconds_value --interval "$2")"
+            shift 2
+            ;;
+        --interval=*)
+            ping_interval="$(seconds_value --interval "${1#--interval=}")"
+            shift
+            ;;
+        --count)
+            if [[ $# -lt 2 ]]; then
+                echo "trout: --count needs a number" >&2
+                exit 2
+            fi
+            ping_count="$(count_value "$2")"
+            shift 2
+            ;;
+        --count=*)
+            ping_count="$(count_value "${1#--count=}")"
+            shift
+            ;;
         --get | --get=* | --power | --power=* | --set | --set=*)
             action_given=yes
             args+=("$1")
@@ -48,6 +99,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $have_testip == no ]]; then
+    if [[ -n "$ping_interval" || -n "$ping_count" ]]; then
+        echo "trout: --interval and --count are used with --testip" >&2
+        exit 2
+    fi
     # cargo checks whether the build is up to date and only recompiles when needed.
     cargo build --release --quiet --manifest-path "$root/Cargo.toml"
     exec "$bin" "${original_args[@]}"
@@ -58,12 +113,24 @@ if [[ $action_given == yes ]]; then
     exit 2
 fi
 
+ping_interval="${ping_interval:-$default_interval}"
+ping_count="${ping_count:-$default_count}"
+
 cargo build --release --quiet --manifest-path "$root/Cargo.toml"
 
-if ping -c 3 -W 2 "$testip" >/dev/null 2>&1; then
-    echo "trout: $testip replied to ping; the plug was not changed"
-    exit 0
-fi
+attempt=1
+while true; do
+    if ping -c 1 -W 2 "$testip" >/dev/null 2>&1; then
+        echo "trout: $testip replied to ping (attempt $attempt of $ping_count); the plug was not changed"
+        exit 0
+    fi
+    echo "trout: no reply from $testip (attempt $attempt of $ping_count)"
+    if (( attempt >= ping_count )); then
+        break
+    fi
+    sleep "$ping_interval"
+    attempt=$((attempt + 1))
+done
 
-echo "trout: $testip did not reply to ping; power cycling the plug"
+echo "trout: $testip did not reply to $ping_count pings; power cycling the plug"
 exec "$bin" "${args[@]}" --power cycle

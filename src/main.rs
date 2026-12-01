@@ -17,7 +17,7 @@ const USERNAME_VAR: &str = "TAPO_USERNAME";
 /// Environment variable holding the TP-Link (Tapo) account password.
 const PASSWORD_VAR: &str = "TAPO_PASSWORD";
 /// Default number of seconds a `--power cycle` keeps the plug off before turning it back on.
-const DEFAULT_INTERVAL_SECS: u64 = 30;
+const DEFAULT_OFFTIME_SECS: u64 = 30;
 
 /// Turn Router Off Using Tapo: query or switch a Tapo smart plug.
 #[derive(Parser, Debug)]
@@ -39,8 +39,8 @@ struct Cli {
     power: Option<Power>,
 
     /// Seconds the plug stays off during `--power cycle` before it is turned on again.
-    #[arg(long, value_name = "SECONDS", default_value_t = DEFAULT_INTERVAL_SECS)]
-    interval: u64,
+    #[arg(long, value_name = "SECONDS", default_value_t = DEFAULT_OFFTIME_SECS)]
+    offtime: u64,
 
     /// Show what would be done without changing the plug or the config file.
     /// The plug is still contacted to read its state.
@@ -132,7 +132,7 @@ async fn run(cli: &Cli) -> Result<(), Box<dyn Error>> {
         if cli.dryrun {
             let info = plug.get_device_info().await?;
             println!("dry run: plug is currently {}", status_text(info.device_on));
-            println!("dry run: would {}", power_plan(power, cli.interval));
+            println!("dry run: would {}", power_plan(power, cli.offtime));
             return Ok(());
         }
         let state = match power {
@@ -146,7 +146,7 @@ async fn run(cli: &Cli) -> Result<(), Box<dyn Error>> {
             }
             Power::Cycle => {
                 plug.off().await?;
-                tokio::time::sleep(Duration::from_secs(cli.interval)).await;
+                tokio::time::sleep(Duration::from_secs(cli.offtime)).await;
                 plug.on().await?;
                 "on"
             }
@@ -188,11 +188,11 @@ fn missing(what: &str, env_name: &str, flag_name: &str, path: &Path) -> String {
 }
 
 /// Describes what `--power` would do, for `--dryrun` output.
-fn power_plan(power: Power, interval: u64) -> String {
+fn power_plan(power: Power, offtime: u64) -> String {
     match power {
         Power::On => "turn the plug on".to_string(),
         Power::Off => "turn the plug off".to_string(),
-        Power::Cycle => format!("turn the plug off, wait {interval} seconds, then turn it on"),
+        Power::Cycle => format!("turn the plug off, wait {offtime} seconds, then turn it on"),
     }
 }
 
@@ -261,25 +261,25 @@ mod tests {
     }
 
     #[test]
-    fn interval_defaults_to_30_seconds() {
+    fn offtime_defaults_to_30_seconds() {
         let cli = Cli::try_parse_from(["trout", "--ip", "192.168.11.86", "--power", "cycle"]).unwrap();
-        assert_eq!(cli.interval, 30);
+        assert_eq!(cli.offtime, 30);
     }
 
     #[test]
-    fn parses_interval_seconds() {
+    fn parses_offtime_seconds() {
         let cli = Cli::try_parse_from([
-            "trout", "--ip", "192.168.11.86", "--power", "cycle", "--interval", "5",
+            "trout", "--ip", "192.168.11.86", "--power", "cycle", "--offtime", "5",
         ])
         .unwrap();
-        assert_eq!(cli.interval, 5);
+        assert_eq!(cli.offtime, 5);
     }
 
     #[test]
-    fn rejects_non_numeric_or_negative_interval() {
+    fn rejects_non_numeric_or_negative_offtime() {
         for value in ["abc", "-5", "1.5"] {
             assert!(
-                Cli::try_parse_from(["trout", "--ip", "192.168.11.86", "--power", "cycle", "--interval", value])
+                Cli::try_parse_from(["trout", "--ip", "192.168.11.86", "--power", "cycle", "--offtime", value])
                     .is_err(),
                 "{value}"
             );

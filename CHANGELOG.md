@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-01
+
+### Added
+
+- `--count <N>` on the `trout` wrapper script sets how many times `--testip` pings the address before it is considered down. The default is 5.
+- `--interval <SECONDS>` on the `trout` wrapper script sets the wait between `--testip` pings, in seconds, with an optional `s` suffix such as `30s`. The default is 30 seconds.
+- `--testip` now stops at the first reply and leaves the plug alone. It power cycles the plug only after every ping in the count has failed.
+
+## [0.1.5] - 2026-12-01
+
+### Changed
+
+- The `--interval <SECONDS>` flag is now `--offtime <SECONDS>`. `--interval` is removed, not kept as an alias. The default is still 30 seconds.
+
 ## [0.1.4] - 2026-12-01
 
 ### Fixed

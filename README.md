@@ -1,6 +1,6 @@
 # trout
 
-Version: 0.1.4
+Version: 0.1.6
 
 trout (Turn Router Off Using Tapo) power-cycles a Tapo smart plug attached to a router, written in Rust. It can read the plug's information and switch its power.
 
@@ -52,12 +52,17 @@ dry run: would turn the plug off, wait 30 seconds, then turn it on
 
 ### Connectivity check
 
-The `trout` script also takes `--testip <IP or hostname>`. It pings that address three times. If there is no reply, it power cycles the plug given by `--ip` (or `--plug`), using the same credentials options. If the address replies, the plug is left alone.
+The `trout` script also takes `--testip <IP or hostname>`. It pings that address, and if every ping fails, it power cycles the plug given by `--ip` (or `--plug`), using the same credentials options. If any ping gets a reply, the plug is left alone.
 
 ```sh
-./trout --testip 192.168.11.1 --ip 192.168.11.172
+./trout --testip 192.168.11.1 --ip 192.168.11.172                    # 5 pings, 30s apart
+./trout --testip 192.168.11.1 --ip 192.168.11.172 --count 5 --interval 30s
 ```
 
+- `--count <N>` is the number of pings before the address is considered down. The default is `5`. It must be a whole number of at least 1.
+- `--interval <SECONDS>` is the wait between pings, with an optional `s` suffix. The default is `30` (`30s`). There is no wait after the last ping.
+- Pinging stops at the first reply. The plug is not touched if any ping succeeds.
+- `--interval` and `--count` are for the ping test only, so they are rejected without `--testip`. They are not passed to the program. The `--interval` on the program (`--offtime` for the cycle length) is separate.
 - `--testip` cannot be combined with `--get`, `--power` or `--set`, because it always power cycles the plug when the test fails.
 - Without `--testip`, the script passes its arguments straight through, as before.
 - The ping uses the system `ping` command and an IPv4 or IPv6 address or a hostname.
@@ -68,8 +73,8 @@ The compiled program accepts the same flags if it is run directly as `target/rel
 | ---- | ----- | ----------- |
 | `--ip <IP>` | IPv4 or IPv6 address, or hostname | Address of the Tapo plug. Required. `--plug` is an alias. It also names the config folder, see [Credentials](#credentials). |
 | `--get <WHAT>` | `info` or `status` | What to read. Exactly one of `--get` and `--power` is required. |
-| `--power <STATE>` | `on`, `off` or `cycle` (`reset` is the same as `cycle`) | Switch the plug. `cycle` turns it off, waits the `--interval` seconds, then turns it on. `--set` is an alias for `--power`. |
-| `--interval <SECONDS>` | whole number of seconds, default `30` | How long `--power cycle` keeps the plug off. Ignored by `on` and `off`. |
+| `--power <STATE>` | `on`, `off` or `cycle` (`reset` is the same as `cycle`) | Switch the plug. `cycle` turns it off, waits the `--offtime` seconds, then turns it on. `--set` is an alias for `--power`. |
+| `--offtime <SECONDS>` | whole number of seconds, default `30` | How long `--power cycle` keeps the plug off. Ignored by `on` and `off`. |
 | `--dryrun` | flag | Show what would happen without changing anything. See [Dry run](#dry-run). |
 | `--username <EMAIL>` | email address | Tapo account email. Overrides `TAPO_USERNAME` and the config file. |
 | `--password <PASSWORD>` | text | Tapo account password. Overrides `TAPO_PASSWORD` and the config file. |

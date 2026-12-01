@@ -1,6 +1,6 @@
 [package]
 name = "trout"
-version = "0.1.4"
+version = "0.1.6"
 edition = "2021"
 description = "Turn Router Off Using Tapo: power-cycles a Tapo smart plug attached to a router"
 
